@@ -10,7 +10,7 @@ permissions:
   contents: read
 concurrency:
   group: kas-release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   integration:
     if: github.event_name != 'create' || (github.event.ref_type == 'branch' && startsWith(github.event.ref, 'release/kas-v'))
@@ -60,7 +60,7 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, target: windows_amd64, bin: kas.exe }
-          - { os: macos-15, target: darwin_arm64, bin: kas }
+          - { os: macos-26, target: darwin_arm64, bin: kas }
           - { os: ubuntu-latest, target: linux_amd64, bin: kas }
     runs-on: ${{ matrix.os }}
     steps:
@@ -156,6 +156,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - working-directory: dist
+        shell: bash
         run: |
           sha256sum -c SHA256SUMS
           for arch in amd64 arm64; do
