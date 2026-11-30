@@ -183,3 +183,14 @@ kas --profile category-sales report category-sales --from 2026-11-01 --to 2026-1
 ```
 
 按销售明细金额降序返回品类名称、金额与占比（百分数）。分类筛选包含子分类，分母为筛选后当前账号可见的销售总额。账号需要 ERP 权限 `inv:report:view`。
+
+### 版本安装与回退
+
+从 GitHub Releases 选择 kas-v 开头的版本。Windows x64 下载 zip 并解压到 PATH 中的目录，macOS 和 Linux 选择与 CPU 架构匹配的 tar.gz。用 PowerShell 的 Get-FileHash 或 sha256sum 与同版 SHA256SUMS 比对，运行 `kas --version` 查看版本和源码提交。回退时换回上一版二进制。
+
+容器用户将 VERSION 换成已发布的版本，设置 KAS_SERVER 后运行以下命令。后续命令沿用同一命名卷、服务器地址和 profile 即可复用凭据。固定镜像 digest 可重复安装或回退。
+
+```sh
+docker run --rm -e KAS_SERVER -v kas-reports:/var/lib/kas ghcr.io/jackson366/kas:$VERSION --profile reports auth login --scope business.category.read
+docker run --rm -e KAS_SERVER -v kas-reports:/var/lib/kas ghcr.io/jackson366/kas:$VERSION --profile reports report category-sales --range month
+```

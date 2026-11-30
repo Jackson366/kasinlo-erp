@@ -1,0 +1,193 @@
+name: kas release
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['cli/**', '.github/workflows/kas-release.yml']
+  push:
+    tags: ['kas-v*']
+permissions:
+  contents: read
+concurrency:
+  group: kas-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  integration:
+    uses: ./.github/workflows/open-platform.yml
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      commit: ${{ steps.meta.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: cli/go.mod
+          cache: false
+      - id: meta
+        run: |
+          version=dev
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^kas-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$ ]]
+            git merge-base --is-ancestor HEAD origin/main
+            version=${GITHUB_REF_NAME#kas-v}
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          cd cli
+          bash scripts/package.sh "$version" "$(git rev-parse HEAD)" ../dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kas-assets
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/SHA256SUMS
+  smoke:
+    needs: build
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, target: windows_amd64, bin: kas.exe }
+          - { os: macos-15, target: darwin_arm64, bin: kas }
+          - { os: ubuntu-latest, target: linux_amd64, bin: kas }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: kas-assets }
+      - shell: bash
+        run: |
+          if [[ "${{ matrix.bin }}" == kas.exe ]]; then unzip -q '*.zip'; else tar xzf kas_*_${{ matrix.target }}.tar.gz; fi
+          test "$(./${{ matrix.bin }} --version)" = "kas ${{ needs.build.outputs.version }} (${{ needs.build.outputs.commit }})"
+          ./${{ matrix.bin }} --help
+      - if: runner.os == 'Windows'
+        uses: actions/checkout@v4
+        with: { path: source }
+      - if: runner.os == 'Windows'
+        uses: actions/setup-go@v5
+        with: { go-version-file: source/open-platform/go.mod, cache-dependency-path: source/open-platform/go.sum }
+      - if: runner.os == 'Windows'
+        name: Verify packaged Windows CLI authorization and revocation
+        shell: pwsh
+        run: |
+          $pg = Get-ChildItem "C:/Program Files/PostgreSQL/*/bin/initdb.exe" | Select-Object -Last 1
+          $dir = Join-Path $env:RUNNER_TEMP pg-kas
+          & $pg.FullName -D $dir -A trust -U postgres
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $ctl = Join-Path $pg.DirectoryName pg_ctl.exe
+          & $ctl -D $dir -l "$dir/server.log" -o "-p 15432 -h 127.0.0.1" -w start
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          try {
+            $env:KAS_TEST_BINARY = (Resolve-Path kas.exe).Path
+            $env:PLATFORM_TEST_DATABASE_URL = 'postgres://postgres@127.0.0.1:15432/postgres?sslmode=disable'
+            Set-Location source/open-platform
+            go test ./internal/app -count=1
+            $result = $LASTEXITCODE
+          } finally {
+            & $ctl -D $dir -m fast -w stop
+          }
+          exit $result
+  image-test:
+    needs: build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: kas-assets, path: dist }
+      - uses: docker/setup-qemu-action@v3
+      - run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          for arch in amd64 arm64; do
+            mkdir linux_$arch
+            tar xzf kas_*_linux_$arch.tar.gz -C linux_$arch
+            docker build --platform linux/$arch -t kas:$arch -f ../cli/Dockerfile .
+            test "$(docker run --rm --platform linux/$arch kas:$arch --version)" = "kas ${{ needs.build.outputs.version }} (${{ needs.build.outputs.commit }})"
+          done
+      - uses: actions/setup-go@v5
+        with: { go-version-file: open-platform/go.mod, cache-dependency-path: open-platform/go.sum }
+      - name: Verify credentials across disposable containers
+        working-directory: open-platform
+        env:
+          PLATFORM_TEST_DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/postgres?sslmode=disable
+        run: |
+          cat > "$RUNNER_TEMP/kas-container" <<'SH'
+          #!/bin/sh
+          exec docker run --rm --network host --user "$(id -u):$(id -g)" -v "$KAS_CONFIG_DIR:/var/lib/kas" kas:amd64 "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/kas-container"
+          KAS_TEST_BINARY="$RUNNER_TEMP/kas-container" go test ./internal/app -count=1
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [integration, build, smoke, image-test]
+    runs-on: ubuntu-latest
+    permissions: { contents: write, packages: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.build.outputs.version }}
+      IMAGE: ghcr.io/jackson366/kas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: kas-assets, path: dist }
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - working-directory: dist
+        run: |
+          sha256sum -c SHA256SUMS
+          for arch in amd64 arm64; do
+            mkdir linux_$arch
+            tar xzf kas_*_linux_$arch.tar.gz -C linux_$arch
+          done
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --draft --title "kas $VERSION" --notes "品类销售报表需要已部署 PR #34 的开放平台与 ERP，以及 business.category.read 授权。"
+          fi
+          draft=$(gh release view "$TAG" --json isDraft -q .isDraft)
+          mkdir existing
+          for file in *.zip *.tar.gz SHA256SUMS; do
+            if gh release download "$TAG" -p "$file" -D existing; then
+              cmp "$file" "existing/$file"
+            else
+              test "$draft" = true
+              gh release upload "$TAG" "$file"
+            fi
+          done
+          candidate="$IMAGE:sha-${{ needs.build.outputs.commit }}-$VERSION"
+          if ! docker buildx imagetools inspect "$candidate" >/dev/null 2>&1; then
+            test "$draft" = true
+            docker buildx build --platform linux/amd64,linux/arm64 -f ../cli/Dockerfile \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=${{ needs.build.outputs.commit }}" \
+              --label "org.opencontainers.image.version=$VERSION" -t "$candidate" --push .
+          fi
+          digest=$(docker buildx imagetools inspect "$candidate" --format '{{.Manifest.Digest}}')
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+          for arch in amd64 arm64; do
+            test "$(docker run --rm --platform linux/$arch "$IMAGE@$digest" --version)" = "kas $VERSION (${{ needs.build.outputs.commit }})"
+          done
+          if current=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}'); then
+            test "$current" = "$digest"
+          else
+            test "$draft" = true
+            docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE@$digest"
+          fi
+          test "$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')" = "$digest"
+          if [[ $draft == true ]]; then
+            args=()
+            if [[ $VERSION == *-rc.* ]]; then args+=(--prerelease --latest=false); fi
+            gh release edit "$TAG" --draft=false "${args[@]}" --notes "镜像 \`$IMAGE@$digest\`。品类销售报表需要已部署 PR #34，以及 business.category.read 授权。"
+          fi

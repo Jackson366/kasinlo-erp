@@ -17,7 +17,11 @@ import (
 	"kasinlo-cli/internal/credential"
 )
 
-const usage = `kas [--server URL] [--profile NAME] auth login [--scope "inventory.read inventory.report.read inventory.ranking.read business.report.read business.trend.read business.category.read product.read customer.read supplier.read purchase.read sales.read stock.read finance.read contract.read contract.history.read contract.report.read contract.ledger.read"] [--no-wait | --session ID]
+var Version = "dev"
+var Commit = "unknown"
+
+const usage = `kas --version
+kas [--server URL] [--profile NAME] auth login [--scope "inventory.read inventory.report.read inventory.ranking.read business.report.read business.trend.read business.category.read product.read customer.read supplier.read purchase.read sales.read stock.read finance.read contract.read contract.history.read contract.report.read contract.ledger.read"] [--no-wait | --session ID]
 kas [--server URL] [--profile NAME] auth status
 kas [--server URL] [--profile NAME] auth logout
 kas [--server URL] [--profile NAME] inventory report
@@ -99,6 +103,10 @@ func classify(err error) *problem {
 }
 
 func execute(ctx context.Context, args []string, out, diag io.Writer) error {
+	if len(args) == 1 && args[0] == "--version" {
+		_, err := fmt.Fprintf(out, "kas %s (%s)\n", Version, Commit)
+		return err
+	}
 	global := flag.NewFlagSet("kas", flag.ContinueOnError)
 	global.SetOutput(io.Discard)
 	server := global.String("server", os.Getenv("KAS_SERVER"), "open platform URL")

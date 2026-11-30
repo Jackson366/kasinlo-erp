@@ -1,6 +1,7 @@
 name: Open platform
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - 'open-platform/**'
