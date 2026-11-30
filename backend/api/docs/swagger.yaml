@@ -1770,6 +1770,13 @@ definitions:
       status:
         type: integer
     type: object
+  inv.platformCategorySalesResult:
+    properties:
+      rows:
+        items:
+          $ref: '#/definitions/inv.ReportCategoryRow'
+        type: array
+    type: object
   inv.platformContractActivityData:
     properties:
       contractId:
@@ -3216,6 +3223,50 @@ paths:
       security:
       - BearerAuth: []
       summary: 查询日销售与采购趋势
+      tags:
+      - 开放平台内部接口
+  /internal/open-platform/category-sales:
+    get:
+      parameters:
+      - description: today | week | month | quarter | year，默认 month
+        in: query
+        name: range
+        type: string
+      - description: 自定义起始日 yyyy-MM-dd，优先于 range
+        in: query
+        name: from
+        type: string
+      - description: 结束日 yyyy-MM-dd（含当天）
+        in: query
+        name: to
+        type: string
+      - description: 品类 ID（含子分类），0 = 全部
+        in: query
+        name: categoryId
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/inv.platformCategorySalesResult'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Body'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: 查询品类销售额及占比
       tags:
       - 开放平台内部接口
   /internal/open-platform/contract-activities/{id}:

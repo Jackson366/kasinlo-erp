@@ -173,3 +173,13 @@ kas --profile business-report report summary --from 2026-11-01 --to 2026-11-30 -
 ```
 
 返回销售额、采购额、销售成本、毛利、毛利率和单据数。ERP 账号须有 `inv:report:view`，汇总遵循该账号的数据范围。缺省时间范围为本月，`--from` 优先于 `--range`，`--to` 含当天。
+
+### 品类销售占比
+
+```bash
+kas --profile category-sales auth login --scope business.category.read
+kas --profile category-sales report category-sales --range month
+kas --profile category-sales report category-sales --from 2026-11-01 --to 2026-11-30 --category-id 12
+```
+
+按销售明细金额降序返回品类名称、金额与占比（百分数）。分类筛选包含子分类，分母为筛选后当前账号可见的销售总额。账号需要 ERP 权限 `inv:report:view`。

@@ -24,7 +24,8 @@ var (
 	orderFilters   = []string{"status", "settleStatus", "startDate", "endDate"}
 	financeFilters = []string{"settle", "source"}
 
-	contractFilters = []string{"bizType", "status", "stage", "partyId", "startDate", "endDate"}
+	businessReportFilters = []string{"range", "from", "to", "categoryId"}
+	contractFilters       = []string{"bizType", "status", "stage", "partyId", "startDate", "endDate"}
 
 	readResources = []readResource{
 		{path: "contracts", scope: oauth.ContractRead, list: true, detail: true, filters: contractFilters},
@@ -32,7 +33,8 @@ var (
 		{path: "contract-ledger", scope: oauth.ContractLedgerRead, list: true, unpaginated: true, filters: []string{"bizType", "status", "from", "to", "limit"}},
 		{path: "contract-activities", scope: oauth.ContractHistoryRead, detail: true},
 		{path: "contract-plan-settlements", scope: oauth.ContractHistoryRead, detail: true},
-		{path: "business-summary", scope: oauth.BusinessReportRead, list: true, unpaginated: true, filters: []string{"range", "from", "to", "categoryId"}},
+		{path: "business-summary", scope: oauth.BusinessReportRead, list: true, unpaginated: true, filters: businessReportFilters},
+		{path: "category-sales", scope: oauth.BusinessCategoryRead, list: true, unpaginated: true, filters: businessReportFilters},
 		{path: "business-trend", scope: oauth.BusinessTrendRead, list: true, unpaginated: true, filters: []string{"days", "from", "to", "categoryId"}},
 		{path: "stock-ranking", scope: oauth.InventoryRankingRead, list: true, unpaginated: true, filters: []string{"limit"}},
 		{path: "inventory-report", scope: oauth.InventoryReportRead, list: true, unpaginated: true},
