@@ -52,6 +52,13 @@ var (
 		{"end-date", "endDate", "sign date end, inclusive"},
 	}
 
+	businessReportFilters = []queryFilter{
+		{"range", "range", "today, week, month, quarter or year"},
+		{"from", "from", "start date, inclusive (overrides range)"},
+		{"to", "to", "end date, inclusive"},
+		{"category-id", "categoryId", "category ID, including descendants"},
+	}
+
 	readCommands = map[string]readCommand{
 		"contract list":   {path: "contracts", filters: contractFilters},
 		"contract report": {path: "contract-report", filters: contractFilters, unpaginated: true},
@@ -62,15 +69,11 @@ var (
 			{"to", "to", "settlement date end, inclusive"},
 			{"limit", "limit", "maximum rows, 1 to 1000"},
 		}},
-		"contract get":         {path: "contracts", idFlag: "id"},
-		"contract activity":    {path: "contract-activities", idFlag: "id"},
-		"contract settlements": {path: "contract-plan-settlements", idFlag: "plan-id"},
-		"report summary": {path: "business-summary", unpaginated: true, noKeyword: true, filters: []queryFilter{
-			{"range", "range", "today, week, month, quarter or year"},
-			{"from", "from", "start date, inclusive (overrides range)"},
-			{"to", "to", "end date, inclusive"},
-			{"category-id", "categoryId", "category ID, including descendants"},
-		}},
+		"contract get":          {path: "contracts", idFlag: "id"},
+		"contract activity":     {path: "contract-activities", idFlag: "id"},
+		"contract settlements":  {path: "contract-plan-settlements", idFlag: "plan-id"},
+		"report summary":        {path: "business-summary", unpaginated: true, noKeyword: true, filters: businessReportFilters},
+		"report category-sales": {path: "category-sales", unpaginated: true, noKeyword: true, filters: businessReportFilters},
 		"report trend": {path: "business-trend", unpaginated: true, noKeyword: true, filters: []queryFilter{
 			{"days", "days", "recent days including today, 1 to 90 (default 30)"},
 			{"from", "from", "start date, inclusive (requires --to)"},

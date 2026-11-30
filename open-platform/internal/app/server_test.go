@@ -96,6 +96,12 @@ func TestDeviceAuthorizationInventoryAndRevocation(t *testing.T) {
 			if len(q) != 3 || q.Get("from") != "2026-11-01" || q.Get("to") != "2026-11-02" || q.Get("categoryId") != "12" {
 				t.Errorf("unexpected business trend query: %v", q)
 			}
+		case "/internal/open-platform/category-sales":
+			scope = oauth.BusinessCategoryRead
+			q := r.URL.Query()
+			if len(q) != 4 || q.Get("range") != "year" || q.Get("from") != "2026-11-01" || q.Get("to") != "2026-11-30" || q.Get("categoryId") != "12" {
+				t.Errorf("unexpected category sales filters: %v", q)
+			}
 		case "/internal/open-platform/stock-ranking":
 			scope = oauth.InventoryRankingRead
 			if q := r.URL.Query(); len(q) != 1 || q.Get("limit") != "2" {
@@ -174,6 +180,9 @@ func TestDeviceAuthorizationInventoryAndRevocation(t *testing.T) {
 			return
 		case "/internal/open-platform/business-trend":
 			_, _ = io.WriteString(w, `{"code":0,"data":{"rows":[{"date":"2026-11-01","salesAmount":200,"purchaseAmount":100},{"date":"2026-11-02","salesAmount":0,"purchaseAmount":0}]}}`)
+			return
+		case "/internal/open-platform/category-sales":
+			_, _ = io.WriteString(w, `{"code":0,"data":{"rows":[{"category":"Steel","amount":60,"ratio":100}]}}`)
 			return
 		case "/internal/open-platform/stock-ranking":
 			_, _ = io.WriteString(w, `{"code":0,"data":{"rows":[{"rank":1,"productCode":"P1","stock":5,"value":125,"ratio":50}]}}`)
@@ -276,6 +285,9 @@ func TestDeviceAuthorizationInventoryAndRevocation(t *testing.T) {
 	if res := call(http.MethodGet, "/oauth/status", legacyToken, "", ""); res.Code != http.StatusOK ||
 		!strings.Contains(res.Body.String(), `"scope":"inventory.read"`) {
 		t.Fatal("migration did not preserve the legacy grant's inventory scope")
+	}
+	if res := call(http.MethodGet, "/openapi/v1/category-sales", legacyToken, "", ""); res.Code != http.StatusForbidden || !strings.Contains(res.Body.String(), "insufficient_scope") {
+		t.Fatalf("unexpected category sales response for legacy grant: %d %s", res.Code, res.Body.String())
 	}
 	if res := call(http.MethodGet, "/openapi/v1/business-summary", legacyToken, "", ""); res.Code != http.StatusForbidden {
 		t.Fatal("inventory-only grant could read the business summary")
@@ -433,7 +445,7 @@ func testCLI(t *testing.T, binary string, handler http.Handler, bridgeSecret str
 		}
 		return session
 	}
-	const scope = "inventory.read inventory.report.read inventory.ranking.read business.report.read business.trend.read product.read purchase.read stock.read finance.read customer.read supplier.read contract.read contract.history.read contract.report.read contract.ledger.read"
+	const scope = "inventory.read inventory.report.read inventory.ranking.read business.report.read business.trend.read business.category.read product.read purchase.read stock.read finance.read customer.read supplier.read contract.read contract.history.read contract.report.read contract.ledger.read"
 	session := start(scope)
 	bridge := func(path, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
@@ -477,6 +489,10 @@ func testCLI(t *testing.T, binary string, handler http.Handler, bridgeSecret str
 		t.Fatalf("could not read business trend: %s", out)
 	}
 	run(2, "report", "trend", "--page", "2")
+	if out := run(0, "report", "category-sales", "--range", "year", "--from", "2026-11-01", "--to", "2026-11-30", "--category-id", "12"); !strings.Contains(string(out), `"category":"Steel"`) || !strings.Contains(string(out), `"ratio":100`) {
+		t.Fatalf("unexpected category sales output: %s", out)
+	}
+	run(2, "report", "category-sales", "--page", "2")
 	if out := run(0, "inventory", "ranking", "--limit", "2"); !strings.Contains(string(out), `"value":125`) {
 		t.Fatalf("could not read stock ranking: %s", out)
 	}

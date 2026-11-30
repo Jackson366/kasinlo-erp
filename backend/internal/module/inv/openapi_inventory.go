@@ -34,6 +34,7 @@ func PlatformInventoryModule(cfg config.OpenPlatformConfig) (module.Module, bool
 			register("inventory.report.read", "inv:report:view").GET("/inventory-report", h.platformInventoryReport)
 
 			register("business.report.read", "inv:report:view").GET("/business-summary", h.platformBusinessSummary)
+			register("business.category.read", "inv:report:view").GET("/category-sales", h.platformCategorySales)
 			register("business.trend.read", "inv:report:view").GET("/business-trend", h.platformBusinessTrend)
 			register("inventory.ranking.read", "inv:report:view").GET("/stock-ranking", h.platformStockRanking)
 
@@ -147,6 +148,39 @@ func (h *Handler) platformInventoryReport(c *gin.Context) {
 func (h *Handler) platformBusinessSummary(c *gin.Context) {
 	noStore(c)
 	h.ReportSummary(c)
+}
+
+type platformCategorySalesResult struct {
+	Rows []ReportCategoryRow `json:"rows"`
+}
+
+// platformCategorySales 按品类汇总当前账号可见的销售明细。
+//
+// @Summary 查询品类销售额及占比
+// @Tags 开放平台内部接口
+// @Produce json
+// @Security BearerAuth
+// @Param range query string false "today | week | month | quarter | year，默认 month"
+// @Param from query string false "自定义起始日 yyyy-MM-dd，优先于 range"
+// @Param to query string false "结束日 yyyy-MM-dd（含当天）"
+// @Param categoryId query int false "品类 ID（含子分类），0 = 全部"
+// @Success 200 {object} response.Body{data=inv.platformCategorySalesResult}
+// @Failure 400 {object} response.Body
+// @Failure 403 {object} response.Body
+// @Router /internal/open-platform/category-sales [get]
+func (h *Handler) platformCategorySales(c *gin.Context) {
+	noStore(c)
+	filter, err := reportFilterFrom(c)
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	rows, err := h.svc.ReportCategory(filter, middleware.CurrentIdentity(c))
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.OK(c, platformCategorySalesResult{Rows: rows})
 }
 
 type platformBusinessTrendResult struct {

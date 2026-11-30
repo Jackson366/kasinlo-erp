@@ -345,6 +345,40 @@ func TestPlatformReadRespectsBusinessLineAndDataScope(t *testing.T) {
 		trend.Data.Rows[0] != (inv.ReportTrendPoint{Date: "2026-11-12", PurchaseAmount: 100}) {
 		t.Fatalf("trend did not select descendant categories using order totals: %s", categoryTrend)
 	}
+	t.Run("category sales only aggregate visible sales lines", func(t *testing.T) {
+		const scope = "business.category.read"
+		const path = "/category-sales"
+		read(summaryScope, path, http.StatusForbidden)
+		readAs(other, scope, path, http.StatusForbidden)
+		read(scope, path+"?categoryId=-1", http.StatusBadRequest)
+		read(scope, path+"?from=invalid", http.StatusBadRequest)
+
+		hiddenSale := newOrder("HS", model.InvBizSales, other.ID)
+		if err := testDB.Model(&hiddenSale).Updates(map[string]any{"order_date": trendDate, "status": model.InvStatusDone}).Error; err != nil {
+			t.Fatal(err)
+		}
+		for _, order := range []model.InvOrder{sale, hiddenSale} {
+			line := model.InvOrderItem{OrderID: order.ID, ProductID: product.ID, Amount: 60}
+			if err := testDB.Create(&line).Error; err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { testDB.Unscoped().Delete(&line) })
+		}
+		data := read(scope, fmt.Sprintf("%s?from=2026-11-12&to=2026-11-12&categoryId=%d", path, root.ID), http.StatusOK)
+		var report struct {
+			Data struct {
+				Rows []inv.ReportCategoryRow `json:"rows"`
+			} `json:"data"`
+		}
+		want := inv.ReportCategoryRow{Category: child.Name, Amount: 60, Ratio: 100}
+		if err := json.Unmarshal(data, &report); err != nil || len(report.Data.Rows) != 1 || report.Data.Rows[0] != want {
+			t.Fatalf("unexpected category sales for parent filter: %s", data)
+		}
+		data = read(scope, path+"?from=2026-11-13&to=2026-11-13", http.StatusOK)
+		if err := json.Unmarshal(data, &report); err != nil || report.Data.Rows == nil || len(report.Data.Rows) != 0 {
+			t.Fatalf("expected empty category sales: %s", data)
+		}
+	})
 	if err := testDB.Delete(&child).Error; err != nil {
 		t.Fatal(err)
 	}
