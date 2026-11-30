@@ -1,5 +1,6 @@
 name: kas release
 on:
+  create:
   workflow_dispatch:
   pull_request:
     paths: ['cli/**', '.github/workflows/kas-release.yml']
@@ -12,8 +13,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   integration:
+    if: github.event_name != 'create' || (github.event.ref_type == 'branch' && startsWith(github.event.ref, 'release/kas-v'))
     uses: ./.github/workflows/open-platform.yml
   build:
+    if: github.event_name != 'create' || (github.event.ref_type == 'branch' && startsWith(github.event.ref, 'release/kas-v'))
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.meta.outputs.version }}
@@ -29,10 +32,16 @@ jobs:
       - id: meta
         run: |
           version=dev
+          tag=
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            [[ "$GITHUB_REF_NAME" =~ ^kas-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$ ]]
+            tag=$GITHUB_REF_NAME
+          elif [[ "$GITHUB_EVENT_NAME" == create ]]; then
+            tag=${GITHUB_REF_NAME#release/}
+          fi
+          if [[ -n "$tag" ]]; then
+            [[ "$tag" =~ ^kas-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$ ]]
             git merge-base --is-ancestor HEAD origin/main
-            version=${GITHUB_REF_NAME#kas-v}
+            version=${tag#kas-v}
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -126,13 +135,13 @@ jobs:
           chmod +x "$RUNNER_TEMP/kas-container"
           KAS_TEST_BINARY="$RUNNER_TEMP/kas-container" go test ./internal/app -count=1
   publish:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || github.event_name == 'create'
     needs: [integration, build, smoke, image-test]
     runs-on: ubuntu-latest
     permissions: { contents: write, packages: write }
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ github.ref_name }}
+      TAG: kas-v${{ needs.build.outputs.version }}
       VERSION: ${{ needs.build.outputs.version }}
       IMAGE: ghcr.io/jackson366/kas
     steps:
@@ -153,6 +162,10 @@ jobs:
             mkdir linux_$arch
             tar xzf kas_*_linux_$arch.tar.gz -C linux_$arch
           done
+          if [[ "$GITHUB_EVENT_NAME" == create ]]; then
+            # A release branch requests a new lightweight tag at this verified main commit.
+            git push origin "HEAD:refs/tags/$TAG"
+          fi
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --verify-tag --draft --title "kas $VERSION" --notes "品类销售报表需要已部署 PR #34 的开放平台与 ERP，以及 business.category.read 授权。"
           fi
@@ -174,18 +187,21 @@ jobs:
               --label "org.opencontainers.image.revision=${{ needs.build.outputs.commit }}" \
               --label "org.opencontainers.image.version=$VERSION" -t "$candidate" --push .
           fi
-          digest=$(docker buildx imagetools inspect "$candidate" --format '{{.Manifest.Digest}}')
+          image_digest() {
+            docker buildx imagetools inspect "$1" | awk '$1 == "Digest:" && !seen++ {print $2}'
+          }
+          digest=$(image_digest "$candidate")
           [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
           for arch in amd64 arm64; do
             test "$(docker run --rm --platform linux/$arch "$IMAGE@$digest" --version)" = "kas $VERSION (${{ needs.build.outputs.commit }})"
           done
-          if current=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}'); then
+          if current=$(image_digest "$IMAGE:$VERSION"); then
             test "$current" = "$digest"
           else
             test "$draft" = true
             docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE@$digest"
           fi
-          test "$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')" = "$digest"
+          test "$(image_digest "$IMAGE:$VERSION")" = "$digest"
           if [[ $draft == true ]]; then
             args=()
             if [[ $VERSION == *-rc.* ]]; then args+=(--prerelease --latest=false); fi

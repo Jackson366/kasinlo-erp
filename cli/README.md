@@ -194,3 +194,5 @@ kas --profile category-sales report category-sales --from 2026-11-01 --to 2026-1
 docker run --rm -e KAS_SERVER -v kas-reports:/var/lib/kas ghcr.io/jackson366/kas:$VERSION --profile reports auth login --scope business.category.read
 docker run --rm -e KAS_SERVER -v kas-reports:/var/lib/kas ghcr.io/jackson366/kas:$VERSION --profile reports report category-sales --range month
 ```
+
+维护者从已验证的 main 提交打 `kas-vX.Y.Z` 标签可启动发布。也可在 GitHub 上从同一提交创建 `release/kas-vX.Y.Z` 分支申请该版本，工作流验证通过后创建同名版本标签（去掉 `release/` 前缀）。候选版使用 `-rc.1` 等后缀。
