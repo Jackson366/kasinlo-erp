@@ -1512,7 +1512,6 @@ definitions:
     properties:
       amounts:
         additionalProperties:
-          format: float64
           type: number
         type: object
       method:
@@ -1757,6 +1756,13 @@ definitions:
           $ref: '#/definitions/inv.ReportTrendPoint'
         type: array
     type: object
+  inv.platformCategoryOptions:
+    properties:
+      rows:
+        items:
+          $ref: '#/definitions/inv.CategoryOption'
+        type: array
+    type: object
   inv.platformCategoryRow:
     properties:
       id:
@@ -1906,6 +1912,13 @@ definitions:
         type: string
       status:
         type: integer
+    type: object
+  inv.platformDuplicateCandidates:
+    properties:
+      rows:
+        items:
+          $ref: '#/definitions/inv.ProductDupRow'
+        type: array
     type: object
   inv.platformFinancePage:
     properties:
@@ -3781,6 +3794,71 @@ paths:
       security:
       - BearerAuth: []
       summary: 查询商品分类详情
+      tags:
+      - 开放平台内部接口
+  /internal/open-platform/product-category-options:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 一并返回的当前分类 ID
+        in: query
+        name: currentId
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/inv.platformCategoryOptions'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: 查询启用的商品分类及可选的当前分类
+      tags:
+      - 开放平台内部接口
+  /internal/open-platform/product-duplicates:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 商品名称片段，最多 500 字节
+        in: query
+        name: keyword
+        required: true
+        type: string
+      - description: 编辑时排除的商品 ID
+        in: query
+        name: excludeId
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/inv.platformDuplicateCandidates'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: 查询商品名称相似的候选记录（最多十条）
       tags:
       - 开放平台内部接口
   /internal/open-platform/products:

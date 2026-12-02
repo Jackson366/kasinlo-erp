@@ -1290,6 +1290,119 @@
                 }
             }
         },
+        "/internal/open-platform/product-category-options": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "开放平台内部接口"
+                ],
+                "summary": "查询启用的商品分类及可选的当前分类",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "一并返回的当前分类 ID",
+                        "name": "currentId",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/inv.platformCategoryOptions"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/internal/open-platform/product-duplicates": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "开放平台内部接口"
+                ],
+                "summary": "查询商品名称相似的候选记录（最多十条）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "商品名称片段，最多 500 字节",
+                        "name": "keyword",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "编辑时排除的商品 ID",
+                        "name": "excludeId",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/inv.platformDuplicateCandidates"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/internal/open-platform/products": {
             "get": {
                 "security": [
@@ -11271,8 +11384,7 @@
                 "amounts": {
                     "type": "object",
                     "additionalProperties": {
-                        "type": "number",
-                        "format": "float64"
+                        "type": "number"
                     }
                 },
                 "method": {
@@ -11621,6 +11733,17 @@
                 }
             }
         },
+        "inv.platformCategoryOptions": {
+            "type": "object",
+            "properties": {
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/inv.CategoryOption"
+                    }
+                }
+            }
+        },
         "inv.platformCategoryRow": {
             "type": "object",
             "properties": {
@@ -11848,6 +11971,17 @@
                 },
                 "status": {
                     "type": "integer"
+                }
+            }
+        },
+        "inv.platformDuplicateCandidates": {
+            "type": "object",
+            "properties": {
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/inv.ProductDupRow"
+                    }
                 }
             }
         },

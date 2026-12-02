@@ -124,6 +124,16 @@ func TestDeviceAuthorizationInventoryAndRevocation(t *testing.T) {
 			scope = oauth.ContractHistoryRead
 		case "/internal/open-platform/inventory":
 			scope = oauth.Scope
+		case "/internal/open-platform/product-duplicates":
+			scope = oauth.ProductRead
+			if q := r.URL.Query(); len(q) != 2 || q.Get("keyword") != "Steel" || q.Get("excludeId") != "9" {
+				t.Errorf("unexpected duplicate query: %v", q)
+			}
+		case "/internal/open-platform/product-category-options":
+			scope = oauth.ProductRead
+			if q := r.URL.Query(); len(q) != 1 || q.Get("currentId") != "3" {
+				t.Errorf("unexpected options query: %v", q)
+			}
 		case "/internal/open-platform/products", "/internal/open-platform/products/9", "/internal/open-platform/product-categories", "/internal/open-platform/product-categories/3":
 			scope = oauth.ProductRead
 		case "/internal/open-platform/customers", "/internal/open-platform/customers/12":
@@ -198,6 +208,9 @@ func TestDeviceAuthorizationInventoryAndRevocation(t *testing.T) {
 			return
 		case "/internal/open-platform/contract-plan-settlements/16":
 			_, _ = io.WriteString(w, `{"code":0,"data":{"planId":16,"rows":[{"amount":30}]}}`)
+			return
+		case "/internal/open-platform/product-duplicates", "/internal/open-platform/product-category-options":
+			_, _ = io.WriteString(w, `{"code":0,"data":{"rows":[{"name":"Steel"}]}}`)
 			return
 		case "/internal/open-platform/product-categories":
 			if r.URL.Query().Get("parentId") != "0" || r.URL.Query().Get("status") != "1" || r.URL.Query().Get("keyword") != "Steel" {
@@ -373,7 +386,7 @@ func TestDeviceAuthorizationInventoryAndRevocation(t *testing.T) {
 		!strings.Contains(res.Body.String(), `"stock":15`) {
 		t.Fatal("inventory response did not project the permitted fields")
 	}
-	for _, path := range []string{"/openapi/v1/customers", "/openapi/v1/suppliers/13", "/openapi/v1/product-categories", "/openapi/v1/product-categories/3"} {
+	for _, path := range []string{"/openapi/v1/product-duplicates", "/openapi/v1/product-category-options", "/openapi/v1/customers", "/openapi/v1/suppliers/13", "/openapi/v1/product-categories", "/openapi/v1/product-categories/3"} {
 		res := call(http.MethodGet, path, accessToken, "", "")
 		if res.Code != http.StatusForbidden || !strings.Contains(res.Body.String(), "insufficient_scope") {
 			t.Fatalf("inventory-only token reached %s: %d %s", path, res.Code, res.Body.String())
@@ -520,6 +533,12 @@ func testCLI(t *testing.T, binary string, handler http.Handler, bridgeSecret str
 		t.Fatalf("could not read contract plan settlement history: %s", out)
 	}
 	run(2, "contract", "settlements", "--plan-id", "0")
+	run(2, "product", "duplicates")
+	for _, args := range [][]string{{"product", "duplicates", "--keyword", "Steel", "--exclude-id", "9"}, {"category", "options", "--current-id", "3"}} {
+		if out := run(0, args...); !strings.Contains(string(out), `"name":"Steel"`) {
+			t.Fatalf("unexpected lookup result for %v: %s", args, out)
+		}
+	}
 	if out := run(0, "category", "list", "--keyword", "Steel", "--parent-id", "0", "--status", "1"); !strings.Contains(string(out), `"id":3`) {
 		t.Fatal("could not list product categories with root and status filters")
 	}
