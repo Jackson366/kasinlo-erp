@@ -304,6 +304,27 @@ func TestPlatformReadRespectsBusinessLineAndDataScope(t *testing.T) {
 	child := newCategory(marker+"%_Child", root.ID, 0, 0)
 	newCategory(marker+"%_Next", root.ID, 1, 1)
 	newCategory(marker+"XYDecoy", 0, 1, 0)
+	for _, path := range []string{"/product-duplicates?keyword=" + marker, "/product-category-options"} {
+		read("inventory.read", path, http.StatusForbidden)
+		readAs(other, "product.read", path, http.StatusForbidden)
+	}
+	for _, path := range []string{"/product-duplicates?keyword=%20", "/product-duplicates?keyword=x&excludeId=-1", "/product-category-options?currentId=x"} {
+		read("product.read", path, http.StatusBadRequest)
+	}
+	duplicates := "/product-duplicates?keyword=" + marker
+	if result := string(read("product.read", duplicates, http.StatusOK)); !strings.Contains(result, marker) || strings.Contains(result, "refPurchasePrice") {
+		t.Fatalf("unexpected duplicate candidate: %s", result)
+	}
+	if result := string(read("product.read", fmt.Sprintf("%s&excludeId=%d", duplicates, product.ID), http.StatusOK)); !strings.Contains(result, `"rows":[]`) {
+		t.Fatalf("excluded product appeared: %s", result)
+	}
+	options := "/product-category-options"
+	if result := string(read("product.read", options, http.StatusOK)); !strings.Contains(result, root.Name) || strings.Contains(result, child.Name) {
+		t.Fatalf("unexpected enabled categories: %s", result)
+	}
+	if result := string(read("product.read", fmt.Sprintf("%s?currentId=%d", options, child.ID), http.StatusOK)); !strings.Contains(result, child.Name) {
+		t.Fatalf("current disabled category missing: %s", result)
+	}
 	categoryPath := fmt.Sprintf("/product-categories/%d", child.ID)
 	read("inventory.read", "/product-categories", http.StatusForbidden)
 	read("inventory.read", categoryPath, http.StatusForbidden)

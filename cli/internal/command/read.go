@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"kasinlo-cli/internal/client"
@@ -22,12 +23,13 @@ type queryFilter struct {
 }
 
 type readCommand struct {
-	path        string
-	idFlag      string
-	unpaginated bool
-	noKeyword   bool
-	filters     []queryFilter
-	boolFilters []queryFilter
+	path           string
+	idFlag         string
+	unpaginated    bool
+	requireKeyword bool
+	noKeyword      bool
+	filters        []queryFilter
+	boolFilters    []queryFilter
 }
 
 var (
@@ -83,8 +85,10 @@ var (
 		"inventory ranking": {path: "stock-ranking", unpaginated: true, noKeyword: true, filters: []queryFilter{
 			{"limit", "limit", "maximum rows, 1 to 1000"},
 		}},
-		"inventory report": {path: "inventory-report", unpaginated: true, noKeyword: true},
-		"inventory list":   {path: "inventory"},
+		"inventory report":   {path: "inventory-report", unpaginated: true, noKeyword: true},
+		"inventory list":     {path: "inventory"},
+		"product duplicates": {path: "product-duplicates", unpaginated: true, requireKeyword: true, filters: []queryFilter{{"exclude-id", "excludeId", "exclude this product ID"}}},
+		"category options":   {path: "product-category-options", unpaginated: true, noKeyword: true, filters: []queryFilter{{"current-id", "currentId", "include this category even when disabled"}}},
 		"category list": {path: "product-categories", filters: []queryFilter{
 			{"status", "status", "category status (0 or 1)"},
 			{"parent-id", "parentId", "direct parent category ID (0 for roots)"},
@@ -176,6 +180,9 @@ func (cmd readCommand) listQuery(flags *flag.FlagSet, args []string) (url.Values
 
 	if err := flags.Parse(args); err != nil {
 		return nil, usageError(err.Error())
+	}
+	if cmd.requireKeyword && strings.TrimSpace(keyword) == "" {
+		return nil, usageError("use --keyword with a product name")
 	}
 	if flags.NArg() != 0 || len(keyword) > 500 {
 		return nil, usageError("use named flags and a keyword up to 500 bytes")

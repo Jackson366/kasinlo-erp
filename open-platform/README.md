@@ -30,6 +30,8 @@
 | GET 路径（前缀 `/openapi/v1`） | 授权范围 | ERP 功能权限 | 数据 |
 | --- | --- | --- | --- |
 | `/inventory` | `inventory.read` | `inv:stock:list` | 规格库存 |
+| `/product-duplicates` | `product.read` | `inv:product:list` | 必填 `keyword` 按名称匹配，最多返回十条候选（含编码与规格摘要），可用 `excludeId` 排除当前商品。结果在 `rows` 中 |
+| `/product-category-options` | `product.read` | `inv:product:list` | `rows` 返回启用分类的 ID、父 ID 和名称。可用 `currentId` 一并返回指定的停用分类 |
 | `/product-categories`、`/product-categories/{id}` | `product.read` | `inv:product:list` | 分类 ID、父分类 ID、名称、排序与状态 |
 | `/products`、`/products/{id}` | `product.read` | `inv:product:list` | 商品标识、分类、状态；详情含规格与计量单位 |
 | `/customers`、`/customers/{id}` | `customer.read` | `inv:customer:list` | 客户 ID、编号、名称和状态 |

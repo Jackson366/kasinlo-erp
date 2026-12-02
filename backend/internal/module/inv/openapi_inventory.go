@@ -39,6 +39,8 @@ func PlatformInventoryModule(cfg config.OpenPlatformConfig) (module.Module, bool
 			register("inventory.ranking.read", "inv:report:view").GET("/stock-ranking", h.platformStockRanking)
 
 			products := register("product.read", "inv:product:list")
+			products.GET("/product-duplicates", h.platformProductDuplicates)
+			products.GET("/product-category-options", h.platformCategoryOptions)
 			products.GET("/product-categories", h.platformCategories)
 			products.GET("/product-categories/:id", h.platformCategory)
 			products.GET("/products", h.platformProducts)
