@@ -28,6 +28,7 @@ type readCommand struct {
 	unpaginated    bool
 	requireKeyword bool
 	noKeyword      bool
+	requiredFilter string
 	filters        []queryFilter
 	boolFilters    []queryFilter
 }
@@ -87,6 +88,7 @@ var (
 		}},
 		"inventory report":   {path: "inventory-report", unpaginated: true, noKeyword: true},
 		"inventory list":     {path: "inventory"},
+		"product barcode":    {path: "products-by-barcode", noKeyword: true, requiredFilter: "barcode", filters: []queryFilter{{"barcode", "barcode", "exact product barcode"}}},
 		"product duplicates": {path: "product-duplicates", unpaginated: true, requireKeyword: true, filters: []queryFilter{{"exclude-id", "excludeId", "exclude this product ID"}}},
 		"category options":   {path: "product-category-options", unpaginated: true, noKeyword: true, filters: []queryFilter{{"current-id", "currentId", "include this category even when disabled"}}},
 		"category list": {path: "product-categories", filters: []queryFilter{
@@ -199,6 +201,9 @@ func (cmd readCommand) listQuery(flags *flag.FlagSet, args []string) (url.Values
 		query.Set("pageSize", strconv.Itoa(size))
 	}
 	for key, value := range filters {
+		if key == cmd.requiredFilter && strings.TrimSpace(*value) == "" {
+			return nil, usageError("use --" + key + " with a non-empty value")
+		}
 		if *value != "" {
 			query.Set(key, *value)
 		}

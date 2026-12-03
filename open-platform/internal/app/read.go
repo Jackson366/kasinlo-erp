@@ -39,6 +39,7 @@ var (
 		{path: "stock-ranking", scope: oauth.InventoryRankingRead, list: true, unpaginated: true, filters: []string{"limit"}},
 		{path: "inventory-report", scope: oauth.InventoryReportRead, list: true, unpaginated: true},
 		{path: "inventory", scope: oauth.Scope, list: true, projectInventory: true},
+		{path: "products-by-barcode", scope: oauth.ProductRead, list: true, filters: []string{"barcode"}},
 		{path: "product-duplicates", scope: oauth.ProductRead, list: true, unpaginated: true, filters: []string{"excludeId"}},
 		{path: "product-category-options", scope: oauth.ProductRead, list: true, unpaginated: true, filters: []string{"currentId"}},
 		{path: "product-categories", scope: oauth.ProductRead, list: true, detail: true, filters: []string{"status", "parentId"}},

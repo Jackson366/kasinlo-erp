@@ -163,6 +163,19 @@ definitions:
       uploader:
         type: string
     type: object
+  inv.BarcodeProduct:
+    properties:
+      barcode:
+        type: string
+      code:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      status:
+        type: integer
+    type: object
   inv.CategoryOption:
     properties:
       id:
@@ -3906,6 +3919,56 @@ paths:
       security:
       - BearerAuth: []
       summary: 查询商品档案
+      tags:
+      - 开放平台内部接口
+  /internal/open-platform/products-by-barcode:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 完整条码，最多 64 个字符
+        in: query
+        name: barcode
+        required: true
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页条数
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/response.PageData'
+                  - properties:
+                      list:
+                        items:
+                          $ref: '#/definitions/inv.BarcodeProduct'
+                        type: array
+                    type: object
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Body'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: 按完整条码分页查询商品
       tags:
       - 开放平台内部接口
   /internal/open-platform/products/{id}:

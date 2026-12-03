@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -70,7 +71,7 @@ func TestPlatformReadRespectsBusinessLineAndDataScope(t *testing.T) {
 	hidden := newOrder("H", model.InvBizPurchase, other.ID)
 	sale := newOrder("S", model.InvBizSales, actor.ID)
 
-	product := model.InvProduct{Code: marker, Name: marker, Status: 1, RefPurchasePrice: 123}
+	product := model.InvProduct{Code: marker, Name: marker, Barcode: "00%_" + marker, Status: 1, RefPurchasePrice: 123}
 	if err := testDB.Create(&product).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -304,12 +305,33 @@ func TestPlatformReadRespectsBusinessLineAndDataScope(t *testing.T) {
 	child := newCategory(marker+"%_Child", root.ID, 0, 0)
 	newCategory(marker+"%_Next", root.ID, 1, 1)
 	newCategory(marker+"XYDecoy", 0, 1, 0)
-	for _, path := range []string{"/product-duplicates?keyword=" + marker, "/product-category-options"} {
+	for _, path := range []string{"/products-by-barcode?barcode=x", "/product-duplicates?keyword=" + marker, "/product-category-options"} {
 		read("inventory.read", path, http.StatusForbidden)
 		readAs(other, "product.read", path, http.StatusForbidden)
 	}
-	for _, path := range []string{"/product-duplicates?keyword=%20", "/product-duplicates?keyword=x&excludeId=-1", "/product-category-options?currentId=x"} {
+	for _, path := range []string{"/products-by-barcode", "/products-by-barcode?barcode=" + strings.Repeat("a", 65), "/product-duplicates?keyword=%20", "/product-duplicates?keyword=x&excludeId=-1", "/product-category-options?currentId=x"} {
 		read("product.read", path, http.StatusBadRequest)
+	}
+	barcodeURL := "/products-by-barcode?barcode=" + url.QueryEscape(product.Barcode)
+	if data := string(read("product.read", barcodeURL, http.StatusOK)); !strings.Contains(data, product.Code) || strings.Contains(data, "refPurchasePrice") {
+		t.Fatalf("unexpected barcode match: %s", data)
+	}
+	if data := string(read("product.read", "/products-by-barcode?barcode="+marker, http.StatusOK)); !strings.Contains(data, `"total":0`) {
+		t.Fatalf("matched a partial barcode: %s", data)
+	}
+	duplicateBarcode := model.InvProduct{Code: marker + "2", Name: "另一包装", Barcode: product.Barcode, Status: 0}
+	if err := testDB.Create(&duplicateBarcode).Error; err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { testDB.Unscoped().Delete(&duplicateBarcode) })
+	if data := string(read("product.read", barcodeURL+"&page=2&pageSize=1", http.StatusOK)); !strings.Contains(data, `"total":2`) || !strings.Contains(data, duplicateBarcode.Code) {
+		t.Fatalf("missing second barcode match: %s", data)
+	}
+	if err := testDB.Delete(&duplicateBarcode).Error; err != nil {
+		t.Fatal(err)
+	}
+	if data := string(read("product.read", barcodeURL, http.StatusOK)); !strings.Contains(data, `"total":1`) || strings.Contains(data, duplicateBarcode.Code) {
+		t.Fatalf("deleted barcode match returned: %s", data)
 	}
 	duplicates := "/product-duplicates?keyword=" + marker
 	if result := string(read("product.read", duplicates, http.StatusOK)); !strings.Contains(result, marker) || strings.Contains(result, "refPurchasePrice") {
