@@ -595,6 +595,28 @@ func (s *Service) buildSpecVOs(specs []model.InvProductSpec) ([]ProductSpecVO, i
 	return out, unitCount, warn, nil
 }
 
+// BarcodeProduct 是扫码匹配结果，保留状态以区分停用商品。
+type BarcodeProduct struct {
+	ID      int64  `json:"id"`
+	Code    string `json:"code"`
+	Name    string `json:"name"`
+	Barcode string `json:"barcode"`
+	Status  int16  `json:"status"`
+}
+
+func (s *Service) ProductsByBarcode(barcode string, q page.Query) ([]BarcodeProduct, int64, error) {
+	tx := s.db.Model(&model.InvProduct{}).Where("barcode = ?", barcode)
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, errcode.Wrap(errcode.ErrDatabase, err)
+	}
+	rows := []BarcodeProduct{}
+	if err := q.Paginate(tx.Select("id, code, name, barcode, status").Order("id ASC")).Find(&rows).Error; err != nil {
+		return nil, 0, errcode.Wrap(errcode.ErrDatabase, err)
+	}
+	return rows, total, nil
+}
+
 // ProductList 商品列表（含规格与计量单位明细）。
 // status / categoryID 为空表示不过滤；同一份接口既供商品管理页，也供单据明细的商品下拉。
 func (s *Service) ProductList(q page.Query, status *int16, categoryID int64) ([]ProductRow, int64, error) {

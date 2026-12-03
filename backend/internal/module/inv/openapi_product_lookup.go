@@ -2,11 +2,13 @@ package inv
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
 	"nova-erp/internal/pkg/bind"
 	"nova-erp/internal/pkg/errcode"
+	"nova-erp/internal/pkg/page"
 	"nova-erp/internal/pkg/response"
 )
 
@@ -70,4 +72,32 @@ func (h *Handler) platformCategoryOptions(c *gin.Context) {
 		return
 	}
 	response.OK(c, platformCategoryOptions{Rows: rows})
+}
+
+// @Summary 按完整条码分页查询商品
+// @Tags 开放平台内部接口
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param barcode query string true "完整条码，最多 64 个字符"
+// @Param page query int false "页码"
+// @Param pageSize query int false "每页条数"
+// @Success 200 {object} response.Body{data=response.PageData{list=[]inv.BarcodeProduct}}
+// @Failure 400 {object} response.Body
+// @Failure 403 {object} response.Body
+// @Router /internal/open-platform/products-by-barcode [get]
+func (h *Handler) platformProductsByBarcode(c *gin.Context) {
+	noStore(c)
+	barcode := c.Query("barcode")
+	if strings.TrimSpace(barcode) == "" || !utf8.ValidString(barcode) || utf8.RuneCountInString(barcode) > 64 {
+		response.Fail(c, errcode.New(errcode.ErrBadRequest, "请输入不超过 64 个字符的完整条码"))
+		return
+	}
+	q := page.FromContext(c)
+	rows, total, err := h.svc.ProductsByBarcode(barcode, q)
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.OKPage(c, rows, total, q.Page, q.PageSize)
 }

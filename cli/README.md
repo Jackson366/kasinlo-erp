@@ -29,6 +29,7 @@ kas auth login --session <session_id>
 export KAS_PROFILE=erp-agent
 kas auth login --scope "inventory.read product.read purchase.read sales.read"
 kas product list --keyword "螺纹钢"
+kas product barcode --barcode "0012345678905" --page-size 20
 kas product duplicates --keyword "螺纹钢" --exclude-id 123
 kas category options --current-id 5
 kas product get --id 123
