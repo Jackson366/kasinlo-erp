@@ -142,9 +142,9 @@ func TestDeviceAuthorizationInventoryAndRevocation(t *testing.T) {
 			}
 		case "/internal/open-platform/products", "/internal/open-platform/products/9", "/internal/open-platform/product-categories", "/internal/open-platform/product-categories/3":
 			scope = oauth.ProductRead
-		case "/internal/open-platform/customers", "/internal/open-platform/customers/12":
+		case "/internal/open-platform/customers", "/internal/open-platform/customers/12", "/internal/open-platform/customers-by-code":
 			scope = oauth.CustomerRead
-		case "/internal/open-platform/suppliers", "/internal/open-platform/suppliers/13":
+		case "/internal/open-platform/suppliers", "/internal/open-platform/suppliers/13", "/internal/open-platform/suppliers-by-code":
 			scope = oauth.SupplierRead
 		case "/internal/open-platform/purchase-orders":
 			scope = oauth.PurchaseRead
@@ -241,6 +241,12 @@ func TestDeviceAuthorizationInventoryAndRevocation(t *testing.T) {
 				t.Errorf("party filters not forwarded: %v", r.URL.Query())
 			}
 			_, _ = io.WriteString(w, `{"code":0,"data":{"total":1,"list":[{"name":"Trade"}]}}`)
+			return
+		case "/internal/open-platform/customers-by-code", "/internal/open-platform/suppliers-by-code":
+			if q := r.URL.Query(); len(q) != 1 || q.Get("code") != "001+%" {
+				t.Errorf("unexpected business code query: %v", q)
+			}
+			_, _ = io.WriteString(w, `{"code":0,"data":{"code":"001+%","name":"Trade"}}`)
 			return
 		case "/internal/open-platform/customers/12", "/internal/open-platform/suppliers/13":
 			_, _ = io.WriteString(w, `{"code":0,"data":{"name":"Trade"}}`)
@@ -497,6 +503,12 @@ func testCLI(t *testing.T, binary string, handler http.Handler, bridgeSecret str
 		t.Fatal("separate CLI process could not query inventory")
 	}
 
+	for _, party := range []string{"customer", "supplier"} {
+		run(2, party, "by-code")
+		if out := run(0, party, "by-code", "--code", "001+%"); !strings.Contains(string(out), `"code":"001+%"`) {
+			t.Fatalf("%s code lookup failed: %s", party, out)
+		}
+	}
 	if out := run(0, "inventory", "report"); !strings.Contains(string(out), `"totalValue":125`) || !strings.Contains(string(out), `"warnStock":3`) {
 		t.Fatalf("could not read inventory report: %s", out)
 	}

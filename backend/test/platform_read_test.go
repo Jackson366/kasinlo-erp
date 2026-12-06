@@ -265,8 +265,16 @@ func TestPlatformReadRespectsBusinessLineAndDataScope(t *testing.T) {
 	}
 	read("finance.read", fmt.Sprintf("/order-settlements/%d", hidden.ID), http.StatusNotFound)
 
+	customerCodeURL := "/customers-by-code?code=" + url.QueryEscape(customer.Code)
+	supplierCodeURL := "/suppliers-by-code?code=" + url.QueryEscape(supplier.Code)
+	read("supplier.read", customerCodeURL, http.StatusForbidden)
+	readAs(other, "customer.read", customerCodeURL, http.StatusForbidden)
+	read("customer.read", "/customers-by-code?code="+url.QueryEscape(supplier.Code), http.StatusNotFound)
+	for _, invalid := range []string{"", "%20", strings.Repeat("x", 33)} {
+		read("supplier.read", "/suppliers-by-code?code="+invalid, http.StatusBadRequest)
+	}
 	customerPath := fmt.Sprintf("/customers/%d", customer.ID)
-	for _, path := range []string{"/customers?keyword=" + marker + "%25&status=0", customerPath} {
+	for _, path := range []string{"/customers?keyword=" + marker + "%25&status=0", customerPath, customerCodeURL} {
 		data := string(read("customer.read", path, http.StatusOK))
 		if !strings.Contains(data, customer.Name) || strings.Contains(data, "FixtureContact") ||
 			strings.Contains(data, `"balance"`) || strings.Contains(data, `"orderCount"`) {
@@ -285,10 +293,14 @@ func TestPlatformReadRespectsBusinessLineAndDataScope(t *testing.T) {
 	if data := string(read("supplier.read", supplierPath, http.StatusOK)); !strings.Contains(data, supplier.Name) {
 		t.Fatalf("supplier detail loaded the wrong record: %s", data)
 	}
+	if data := string(read("supplier.read", supplierCodeURL, http.StatusOK)); !strings.Contains(data, supplier.Name) {
+		t.Fatalf("supplier code lookup returned the wrong record: %s", data)
+	}
 	if err := testDB.Delete(&supplier).Error; err != nil {
 		t.Fatal(err)
 	}
 	read("supplier.read", supplierPath, http.StatusNotFound)
+	read("supplier.read", supplierCodeURL, http.StatusNotFound)
 	if data := string(read("supplier.read", "/suppliers?keyword="+marker, http.StatusOK)); !strings.Contains(data, `"total":0`) {
 		t.Fatalf("deleted supplier appeared in list: %s", data)
 	}

@@ -2,6 +2,8 @@ package inv
 
 import (
 	"errors"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -68,7 +70,7 @@ func (h *Handler) platformParty(bizType string) gin.HandlerFunc {
 			response.Fail(c, err)
 			return
 		}
-		row, err := h.svc.platformPartyByID(bizType, id)
+		row, err := h.svc.platformPartyRecord(bizType, map[string]any{"id": id})
 		if err != nil {
 			response.Fail(c, err)
 			return
@@ -97,9 +99,38 @@ func (s *Service) platformPartyList(bizType string, q page.Query, status *int16)
 	return rows, total, nil
 }
 
-func (s *Service) platformPartyByID(bizType string, id int64) (platformPartyRow, error) {
+// @Summary 按完整业务编号查询客户或供应商详情
+// @Tags 开放平台内部接口
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param code query string true "完整业务编号，最多 32 个字符"
+// @Success 200 {object} response.Body{data=inv.platformPartyRow}
+// @Failure 400 {object} response.Body
+// @Failure 403 {object} response.Body
+// @Failure 404 {object} response.Body
+// @Router /internal/open-platform/customers-by-code [get]
+// @Router /internal/open-platform/suppliers-by-code [get]
+func (h *Handler) platformPartyByCode(bizType string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		noStore(c)
+		code := c.Query("code")
+		if strings.TrimSpace(code) == "" || !utf8.ValidString(code) || utf8.RuneCountInString(code) > 32 {
+			response.Fail(c, errcode.New(errcode.ErrBadRequest, "请输入不超过 32 个字符的完整业务编号"))
+			return
+		}
+		row, err := h.svc.platformPartyRecord(bizType, map[string]any{"code": code})
+		if err != nil {
+			response.Fail(c, err)
+			return
+		}
+		response.OK(c, row)
+	}
+}
+
+func (s *Service) platformPartyRecord(bizType string, match map[string]any) (platformPartyRow, error) {
 	var row platformPartyRow
-	err := s.partyRecords(bizType).Select("id", "code", "name", "status").Where("id = ?", id).Take(&row).Error
+	err := s.partyRecords(bizType).Select("id", "code", "name", "status").Where(match).Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return row, errcode.New(errcode.ErrNotFound, "往来单位不存在")
 	}
