@@ -30,6 +30,8 @@
 | GET 路径（前缀 `/openapi/v1`） | 授权范围 | ERP 功能权限 | 数据 |
 | --- | --- | --- | --- |
 | `/inventory` | `inventory.read` | `inv:stock:list` | 规格库存 |
+| `/customers-by-code` | `customer.read` | `inv:customer:list` | 必填 `code`，按完整客户编号查询 |
+| `/suppliers-by-code` | `supplier.read` | `inv:supplier:list` | 必填 `code`，按完整供应商编号查询 |
 | `/products-by-barcode` | `product.read` | `inv:product:list` | 必填 `barcode`（最多 64 个字符），精确匹配并保留前导零。支持 `page`、`pageSize`，按 ID 升序返回所有匹配的未删除商品，含停用商品及其状态 |
 | `/product-duplicates` | `product.read` | `inv:product:list` | 必填 `keyword` 按名称匹配，最多返回十条候选（含编码与规格摘要），可用 `excludeId` 排除当前商品。结果在 `rows` 中 |
 | `/product-category-options` | `product.read` | `inv:product:list` | `rows` 返回启用分类的 ID、父 ID 和名称。可用 `currentId` 一并返回指定的停用分类 |
@@ -104,3 +106,5 @@ kas --profile contracts contract get --id 456
 合同操作记录和期次收付款流水均按时间倒序返回 `rows`，没有记录时返回空数组。合同、期次不存在或超出账号数据范围时返回 404。操作记录随 ERP 日志异步落库，返回字段排除操作者账号、IP 与请求内容，收付款流水排除内部备注。申请 `contract.read contract.history.read` 可同时查询合同详情与流水，已有合同凭据需要重新授权才能调用这两个接口。
 
 合同收付款台账支持 `keyword`、`bizType`、`status`、`from`、`to`、`limit`。日期按实际收付日期筛选，边界包含当天。行数上限为 1 到 1000，默认 1000。账号的合同数据范围适用于返回流水，出参省略内部备注。已有凭据需要重新授权以获得 `contract.ledger.read`。
+
+按编号查询保留前导零，最多 32 个字符。返回 `id`、`code`、`name`、`status`，包含停用档案。编号为空或超长返回 400，未找到或已删除返回 404。

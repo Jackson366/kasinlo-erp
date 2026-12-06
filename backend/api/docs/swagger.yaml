@@ -3608,6 +3608,45 @@ paths:
       summary: 查询客户或供应商档案
       tags:
       - 开放平台内部接口
+  /internal/open-platform/customers-by-code:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 完整业务编号，最多 32 个字符
+        in: query
+        name: code
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/inv.platformPartyRow'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Body'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Body'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: 按完整业务编号查询客户或供应商详情
+      tags:
+      - 开放平台内部接口
   /internal/open-platform/customers/{id}:
     get:
       parameters:
@@ -4349,6 +4388,45 @@ paths:
       security:
       - BearerAuth: []
       summary: 查询客户或供应商档案
+      tags:
+      - 开放平台内部接口
+  /internal/open-platform/suppliers-by-code:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 完整业务编号，最多 32 个字符
+        in: query
+        name: code
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/inv.platformPartyRow'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Body'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Body'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: 按完整业务编号查询客户或供应商详情
       tags:
       - 开放平台内部接口
   /internal/open-platform/suppliers/{id}:

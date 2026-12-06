@@ -34,8 +34,9 @@ type readCommand struct {
 }
 
 var (
-	partyFilters = []queryFilter{{"status", "status", "party status (0 or 1)"}}
-	orderFilters = []queryFilter{
+	partyCodeFilter = []queryFilter{{"code", "code", "exact business code"}}
+	partyFilters    = []queryFilter{{"status", "status", "party status (0 or 1)"}}
+	orderFilters    = []queryFilter{
 		{"status", "status", "order status"},
 		{"settle-status", "settleStatus", "unpaid, partial or paid"},
 		{"start-date", "startDate", "start date, inclusive"},
@@ -100,15 +101,17 @@ var (
 			{"status", "status", "product status"},
 			{"category-id", "categoryId", "product category ID"},
 		}},
-		"product get":   {path: "products", idFlag: "id"},
-		"customer list": {path: "customers", filters: partyFilters},
-		"customer get":  {path: "customers", idFlag: "id"},
-		"supplier list": {path: "suppliers", filters: partyFilters},
-		"supplier get":  {path: "suppliers", idFlag: "id"},
-		"purchase list": {path: "purchase-orders", filters: orderFilters},
-		"purchase get":  {path: "purchase-orders", idFlag: "id"},
-		"sales list":    {path: "sales-orders", filters: orderFilters},
-		"sales get":     {path: "sales-orders", idFlag: "id"},
+		"product get":      {path: "products", idFlag: "id"},
+		"customer by-code": {path: "customers-by-code", unpaginated: true, noKeyword: true, requiredFilter: "code", filters: partyCodeFilter},
+		"customer list":    {path: "customers", filters: partyFilters},
+		"customer get":     {path: "customers", idFlag: "id"},
+		"supplier by-code": {path: "suppliers-by-code", unpaginated: true, noKeyword: true, requiredFilter: "code", filters: partyCodeFilter},
+		"supplier list":    {path: "suppliers", filters: partyFilters},
+		"supplier get":     {path: "suppliers", idFlag: "id"},
+		"purchase list":    {path: "purchase-orders", filters: orderFilters},
+		"purchase get":     {path: "purchase-orders", idFlag: "id"},
+		"sales list":       {path: "sales-orders", filters: orderFilters},
+		"sales get":        {path: "sales-orders", idFlag: "id"},
 		"stock list": {
 			path: "stock-orders",
 			filters: []queryFilter{

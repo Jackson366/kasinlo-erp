@@ -39,8 +39,10 @@ kas [--server URL] [--profile NAME] category list [--keyword TEXT] [--status 0|1
 kas [--server URL] [--profile NAME] category get --id ID
 kas [--server URL] [--profile NAME] customer list [--keyword TEXT] [--status 0|1] [--page N] [--page-size N]
 kas [--server URL] [--profile NAME] customer get --id ID
+kas [--server URL] [--profile NAME] customer by-code --code CODE
 kas [--server URL] [--profile NAME] supplier list [--keyword TEXT] [--status 0|1] [--page N] [--page-size N]
 kas [--server URL] [--profile NAME] supplier get --id ID
+kas [--server URL] [--profile NAME] supplier by-code --code CODE
 kas [--server URL] [--profile NAME] purchase list [--keyword TEXT] [--status 1..5] [--settle-status STATUS] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--page N] [--page-size N]
 kas [--server URL] [--profile NAME] purchase get --id ID
 kas [--server URL] [--profile NAME] sales list [--keyword TEXT] [--status 1..5] [--settle-status STATUS] [--start-date YYYY-MM-DD] [--end-date YYYY-MM-DD] [--page N] [--page-size N]
